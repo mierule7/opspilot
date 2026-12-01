@@ -22,6 +22,17 @@ spec:
             - name: SPRING_DATASOURCE_URL
               value: {{ .Values.env.SPRING_DATASOURCE_URL }}
             - name: SPRING_DATASOURCE_USERNAME
-              value: {{ .Values.env.SPRING_DATASOURCE_USERNAME }}
+              valueFrom:
+                secretKeyRef:
+                  name: opspilot-secrets
+                  key: SPRING_DATASOURCE_USERNAME
             - name: SPRING_DATASOURCE_PASSWORD
-              value: {{ .Values.env.SPRING_DATASOURCE_PASSWORD }}
+              valueFrom:
+                secretKeyRef:
+                  name: opspilot-secrets
+                  key: SPRING_DATASOURCE_PASSWORD
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: opspilot-secrets
+                  key: JWT_SECRET

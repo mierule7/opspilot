@@ -1,0 +1,7 @@
+apiVersion: secrets.infisical.com/v1beta1
+kind: InfisicalConnection
+metadata:
+  name: opspilot-connection
+  namespace: default
+spec:
+  address: http://infisical-infisical-standalone-infisical.default.svc.cluster.local:8080

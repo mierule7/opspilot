@@ -9,16 +9,16 @@ Write-Host "OpsPilot Bootstrap Starting..." -ForegroundColor Cyan
 Write-Host "`n[1/8] Checking prerequisites..." -ForegroundColor Yellow
 $required = @("docker", "kubectl", "helm", "git")
 foreach ($cmd in $required) {
-    if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
-        Write-Error "Missing: $cmd. Install it first."
-        exit 1
-    }
-    Write-Host "  [OK] $cmd"
+  if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {
+    Write-Error "Missing: $cmd. Install it first."
+    exit 1
+  }
+  Write-Host "  [OK] $cmd"
 }
 
 if (-not (kubectl config current-context 2>$null | Select-String "docker-desktop")) {
-    Write-Error "kubectl is not pointed at docker-desktop. Enable K8s in Docker Desktop."
-    exit 1
+  Write-Error "kubectl is not pointed at docker-desktop. Enable K8s in Docker Desktop."
+  exit 1
 }
 Write-Host "  [OK] Kubernetes context: docker-desktop"
 
@@ -78,46 +78,29 @@ Write-Host "`n[8/8] Running post-bootstrap setup..." -ForegroundColor Yellow
 Write-Host "`n  Infisical Cloud Setup (manual - one-time)" -ForegroundColor Cyan
 Write-Host "  ----------------------------------------"
 Write-Host "  1. Go to https://app.infisical.com and log in."
-Write-Host "  2. Create a project called 'opspilot-app'."
-Write-Host "  3. Add these secrets under the Development environment:"
-Write-Host "       JWT_SECRET                  = any random string"
-Write-Host "       SPRING_DATASOURCE_USERNAME  = opspilot_user"
-Write-Host "       SPRING_DATASOURCE_PASSWORD  = opspilot_password"
-Write-Host "  4. Go to Access Control -> Machine Identities -> Create Identity."
+Write-Host "  2. Open your 'opspilot-app' project."
+Write-Host "  3. Go to Access Control -> Machine Identities -> Create Identity."
 Write-Host "       Name: k8s-operator | Auth Method: Universal Auth"
-Write-Host "  5. Attach the identity to the 'opspilot-app' project with Viewer role."
-Write-Host "  6. Copy the Client ID + Client Secret."
-Write-Host "  7. Find your Project Slug in the browser URL (e.g., app.infisical.com/project/<slug>/secrets)."
+Write-Host "  4. Attach the identity to the project with Viewer role."
+Write-Host "  5. Copy the Client ID + Client Secret."
 Write-Host ""
 
 $clientId = Read-Host "  Enter Infisical Client ID (or press Enter to skip)"
 if ($clientId) {
-    $clientSecret = Read-Host "  Enter Infisical Client Secret" -AsSecureString
-    $clientSecretPlain = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
-        [Runtime.InteropServices.Marshal]::SecureStringToBSTR($clientSecret)
-    )
+  $clientSecret = Read-Host "  Enter Infisical Client Secret" -AsSecureString
+  $clientSecretPlain = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
+    [Runtime.InteropServices.Marshal]::SecureStringToBSTR($clientSecret)
+  )
 
-    kubectl create secret generic infisical-machine-identity `
-        --from-literal=clientId="$clientId" `
-        --from-literal=clientSecret="$clientSecretPlain" `
-        --dry-run=client -o yaml | kubectl apply -f -
+  kubectl create secret generic infisical-machine-identity `
+    --from-literal=clientId="$clientId" `
+    --from-literal=clientSecret="$clientSecretPlain" `
+    --dry-run=client -o yaml | kubectl apply -f -
 
-    Write-Host "  [OK] infisical-machine-identity secret created" -ForegroundColor Green
-    
-    $projectSlug = Read-Host "  Enter Infisical Cloud Project Slug"
-    
-    # We need to inject the slug into the Argo CD manifest dynamically
-    # This is a bit of a hack to avoid editing files on the fly
-    $yamlPatch = @"
-- op: replace
-  path: /spec/sources/0/projectSlug
-  value: "$projectSlug"
-"@
-    Write-Host "  You must update helm/opspilot-app/templates/infisical-static-secret.yaml manually with projectSlug: '$projectSlug'"
-    Write-Host "  Then commit and push to Git."
-    
-} else {
-    Write-Host "  [SKIP] You must create the identity secret manually before the app will start." -ForegroundColor Yellow
+  Write-Host "  [OK] infisical-machine-identity secret created" -ForegroundColor Green
+}
+else {
+  Write-Host "  [SKIP] You must create the identity secret manually before the app will start." -ForegroundColor Yellow
 }
 
 Write-Host "`n  Deploying Argo CD Application..." -ForegroundColor Cyan
@@ -147,11 +130,7 @@ $argocdAppManifest | kubectl apply -f -
 Write-Host "  [OK] Argo CD Application created" -ForegroundColor Green
 
 Write-Host "`nBootstrap complete!" -ForegroundColor Green
-Write-Host "`n  IMPORTANT NEXT STEP:" -ForegroundColor Yellow
-Write-Host "  Update helm/opspilot-app/templates/infisical-static-secret.yaml with your cloud projectSlug,"
-Write-Host "  commit, push, and Argo CD will sync the app."
-Write-Host ""
-Write-Host "  Quick access commands:" -ForegroundColor Cyan
+Write-Host "`n  Quick access commands:" -ForegroundColor Cyan
 Write-Host "    App:     kubectl port-forward svc/opspilot-app-service 9090:80 -> http://localhost:9090/login"
 Write-Host "    Argo CD: kubectl port-forward svc/argocd-server -n argocd 8081:443"
 Write-Host ""

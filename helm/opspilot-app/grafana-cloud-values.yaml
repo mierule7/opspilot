@@ -1,0 +1,54 @@
+cluster:
+  name: "opspilot-local"
+
+destinations:
+  grafana-cloud-metrics:
+    type: prometheus
+    url: "https://prometheus-prod-37-prod-ap-southeast-1.grafana.net/api/prom"
+    auth:
+      type: basic
+      usernameKey: prometheus-username
+      passwordKey: prometheus-password
+    secret:
+      create: false
+      name: grafana-cloud-creds
+      namespace: monitoring
+
+  grafana-cloud-logs:
+    type: loki
+    url: "https://logs-prod-020.grafana.net/loki/api/v1/push"
+    auth:
+      type: basic
+      usernameKey: loki-username
+      passwordKey: loki-password
+    secret:
+      create: false
+      name: grafana-cloud-creds
+      namespace: monitoring
+
+# This is the missing piece — define collectors explicitly
+collectors:
+  alloy-metrics:
+    presets: [clustered, statefulset]
+  alloy-logs:
+    presets: [filesystem-log-reader, daemonset]
+
+# Assign features to those collectors
+clusterMetrics:
+  enabled: true
+  collector: alloy-metrics
+
+podLogsViaLoki:
+  enabled: true
+  collector: alloy-logs
+
+clusterEvents:
+  enabled: true
+  collector: alloy-logs
+
+# Add this to deploy the required telemetry services
+telemetryServices:
+  kube-state-metrics:
+    deploy: true
+  node-exporter:
+    deploy: true

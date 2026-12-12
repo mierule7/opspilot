@@ -4,13 +4,19 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -30,25 +36,49 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    // REQUIRED FOR AUTH CONTROLLER
+    // 1. AuthManager for your API (uses your CustomUserDetailsService)
     @Bean
-    public AuthenticationManager authenticationManager(AuthenticationConfiguration authenticationConfiguration)
-            throws Exception {
-        return authenticationConfiguration.getAuthenticationManager();
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration authConfig) throws Exception {
+        return authConfig.getAuthenticationManager();
     }
 
+    // 2. In-Memory User JUST for Actuator
+    @Bean
+    public UserDetailsService actuatorUserDetailsService(PasswordEncoder passwordEncoder) {
+        UserDetails grafanaUser = User.builder()
+                .username("grafana")
+                .password(passwordEncoder.encode("2YK33gg>3H2m9hD<"))
+                .roles("ACTUATOR")
+                .build();
+        return new InMemoryUserDetailsManager(grafanaUser);
+    }
+
+    // 3. AuthManager JUST for Actuator
+    @Bean
+    public AuthenticationManager actuatorAuthenticationManager(UserDetailsService actuatorUserDetailsService,
+            PasswordEncoder passwordEncoder) {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
+        provider.setUserDetailsService(actuatorUserDetailsService);
+        provider.setPasswordEncoder(passwordEncoder);
+        return new ProviderManager(provider);
+    }
+
+    // 4. Actuator Chain (Runs First)
     @Bean
     @Order(1)
-    public SecurityFilterChain actuatorFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain actuatorFilterChain(HttpSecurity http,
+            AuthenticationManager actuatorAuthenticationManager) throws Exception {
         http
                 .securityMatcher("/actuator/**")
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("ACTUATOR"))
-                .httpBasic(withDefaults());
+                .httpBasic(withDefaults())
+                .authenticationManager(actuatorAuthenticationManager);
         return http.build();
     }
 
+    // 5. Main API Chain (Runs Second)
     @Bean
     @Order(2)
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {

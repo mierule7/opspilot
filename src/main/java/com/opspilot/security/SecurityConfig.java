@@ -47,34 +47,21 @@ public class SecurityConfig {
         return new InMemoryUserDetailsManager(grafanaUser);
     }
 
-    // AuthenticationManager specifically for the actuator chain
-    @Bean
-    public AuthenticationManager actuatorAuthenticationManager(UserDetailsService actuatorUserDetailsService,
-            PasswordEncoder passwordEncoder) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
-        provider.setUserDetailsService(actuatorUserDetailsService);
-        provider.setPasswordEncoder(passwordEncoder);
-        return new ProviderManager(provider);
-    }
-
-    // 1. Actuator Chain (Runs First)
+    // Actuator Chain (Runs First)
     @Bean
     @Order(1)
-    public SecurityFilterChain actuatorFilterChain(
-            HttpSecurity http,
-            AuthenticationManager actuatorAuthenticationManager) throws Exception {
+    public SecurityFilterChain actuatorFilterChain(HttpSecurity http) throws Exception {
         http
                 .securityMatcher("/actuator/**")
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .anyRequest().hasRole("ACTUATOR"))
-                .httpBasic(withDefaults())
-                .authenticationManager(actuatorAuthenticationManager); // Inject the bean here
+                .httpBasic(withDefaults());
         return http.build();
     }
 
-    // 2. Main security chain for the application (JWT)
+    // Main App Chain (Runs Second)
     @Bean
     @Order(2)
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {

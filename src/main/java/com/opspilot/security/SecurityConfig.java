@@ -53,12 +53,12 @@ public class SecurityConfig {
         return new InMemoryUserDetailsManager(grafanaUser);
     }
 
-    // 3. AuthManager JUST for Actuator
+    // 3. AuthManager JUST for Actuator (Fixed for Spring Security 6)
     @Bean
     public AuthenticationManager actuatorAuthenticationManager(UserDetailsService actuatorUserDetailsService,
             PasswordEncoder passwordEncoder) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
-        provider.setUserDetailsService(actuatorUserDetailsService);
+        // FIX: Pass the UserDetailsService to the constructor
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(actuatorUserDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
         return new ProviderManager(provider);
     }

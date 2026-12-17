@@ -2,7 +2,6 @@ package com.opspilot.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Primary;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -14,7 +13,6 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
@@ -37,26 +35,23 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
+    // Main AuthenticationManager for AuthController (uses CustomUserDetailsService via autoconfig)
     @Bean
-    @Primary
     public AuthenticationManager authenticationManager(AuthenticationConfiguration authConfig) throws Exception {
         return authConfig.getAuthenticationManager();
     }
 
+    // Dedicated AuthenticationManager for Actuator — in-memory user created inline,
+    // NOT exposed as a UserDetailsService bean (avoids ambiguity)
     @Bean
-    public UserDetailsService actuatorUserDetailsService(PasswordEncoder passwordEncoder) {
+    public AuthenticationManager actuatorAuthenticationManager(PasswordEncoder passwordEncoder) {
         UserDetails grafanaUser = User.builder()
                 .username("grafana")
                 .password(passwordEncoder.encode("2YK33gg>3H2m9hD<"))
                 .roles("ACTUATOR")
                 .build();
-        return new InMemoryUserDetailsManager(grafanaUser);
-    }
-
-    @Bean
-    public AuthenticationManager actuatorAuthenticationManager(UserDetailsService actuatorUserDetailsService,
-            PasswordEncoder passwordEncoder) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(actuatorUserDetailsService);
+        InMemoryUserDetailsManager manager = new InMemoryUserDetailsManager(grafanaUser);
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(manager);
         provider.setPasswordEncoder(passwordEncoder);
         return new ProviderManager(provider);
     }
